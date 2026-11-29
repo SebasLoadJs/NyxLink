@@ -1,0 +1,58 @@
+name: Published development package acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/npm-public-install.yml'
+permissions:
+  contents: read
+jobs:
+  public-install:
+    if: github.repository == 'SebasLoadJs/NyxLink' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    env:
+      EXPECTED_VERSION: '5.4.0-dev.1'
+      EXPECTED_ARCHIVE_SHA256: 'c36d9ac09ba63f1694c29223df0244e69a60649498cebc1ff98fac6f5d465bc6'
+      EXPECTED_REVISION: '41a54f7aa1f5866048d1aff217923035f405580e'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '41a54f7aa1f5866048d1aff217923035f405580e'
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - name: Verify published version, protected channels and exact staged archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_REVISION"
+          mkdir -p .runtime/npm-install
+          npm view nyxlink dist-tags --json --registry=https://registry.npmjs.org/ --fetch-retries=1 --fetch-timeout=30000 > .runtime/npm-install/tags.json
+          cat .runtime/npm-install/tags.json
+          node -e 'const t=require("./.runtime/npm-install/tags.json");require("node:assert/strict").deepEqual({dev:t.dev,next:t.next,latest:t.latest},{dev:process.env.EXPECTED_VERSION,next:"5.3.0-rc.2",latest:"5.3.0"})'
+          npm pack "nyxlink@$EXPECTED_VERSION" --ignore-scripts --registry=https://registry.npmjs.org/ --pack-destination .runtime/npm-install --json > .runtime/npm-install/pack.json
+          printf '%s  %s\n' "$EXPECTED_ARCHIVE_SHA256" ".runtime/npm-install/nyxlink-$EXPECTED_VERSION.tgz" | sha256sum -c -
+          node -e 'const fs=require("node:fs");fs.writeFileSync(".runtime/npm-install/receipt.json",JSON.stringify({version:process.env.EXPECTED_VERSION,sourceRevision:process.env.EXPECTED_REVISION,sha256:process.env.EXPECTED_ARCHIVE_SHA256,archiveMatched:true,node:process.version,tags:require("./.runtime/npm-install/tags.json")},null,2)+"\n")'
+          rm ".runtime/npm-install/nyxlink-$EXPECTED_VERSION.tgz"
+      - run: pnpm install --frozen-lockfile
+      - name: Test real public package in an isolated consumer (no build or publication)
+        run: node scripts/test-package.cjs --registry
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: published-dev-acceptance-node-${{ matrix.node }}
+          path: |
+            .runtime/npm-install/tags.json
+            .runtime/npm-install/receipt.json
+            .runtime/npm-install/report.json
+          if-no-files-found: warn
+          retention-days: 30
