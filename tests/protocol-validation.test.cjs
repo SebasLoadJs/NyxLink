@@ -41,5 +41,30 @@ test('real HTTP load and decode methods reject malformed success responses',asyn
   body=[valid(),{encoded:'bad',info:{}}];
   await assert.rejects(rest.decodeTracks(['good','bad']),{code:'INVALID_PROTOCOL_RESPONSE'});
   body=[valid()];
-  assert.equal((await rest.decodeTracks(['good']))[0].encoded,'encoded-protocol');
+  await assert.rejects(rest.decodeTracks(['good','missing']),error=>error instanceof ProtocolResponseError && error.field==='track count');
+  body=[valid(),valid()];
+  await assert.rejects(rest.decodeTracks(['good']),error=>error instanceof ProtocolResponseError && error.field==='track count');
+  body=[{...valid(),details:['native',null],messageFlags:1}];
+  const decoded=(await rest.decodeTracks(['good']))[0];
+  assert.equal(decoded.encoded,'encoded-protocol');
+  assert.deepEqual(decoded.details,['native',null]);
+  assert.equal(decoded.messageFlags,1);
+});
+
+test('native decode trailer and flags survive Track cloning and snapshot round trip',()=>{
+  const {Track,TrackCodec}=require('../dist');
+  const wire={...valid(),details:['native',null],messageFlags:0};
+  const track=new Track(wire,undefined,undefined,[]);
+  wire.details[0]='mutated';
+  assert.deepEqual(track.details,['native',null]);
+  const clone=track.clone();
+  clone.details[0]='clone';
+  assert.deepEqual(track.details,['native',null]);
+  const restored=TrackCodec.restore(JSON.parse(JSON.stringify(TrackCodec.serialize(track))));
+  assert.deepEqual(restored.details,['native',null]);
+  assert.equal(restored.messageFlags,0);
+  assert.equal(new Track(valid(),undefined,undefined,[]).details,undefined);
+  for(const extra of [{details:[123]},{details:{}},{messageFlags:4},{messageFlags:1.5}]){
+    assert.throws(()=>validateTrackResponse({...valid(),...extra}),{code:'INVALID_PROTOCOL_RESPONSE'});
+  }
 });

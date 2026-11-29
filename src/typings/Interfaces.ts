@@ -387,6 +387,10 @@ export interface ITrackInfo {
 }
 
 export interface ITrack {
+    /** Native NodeLink batch-decode trailer, absent on standard Lavalink tracks. */
+    details?: Array<string | null>;
+    /** Native NodeLink decoded header flags (0–3). */
+    messageFlags?: number;
     backend?: BackendKind;
     encoded: string;
     info: ITrackInfo;

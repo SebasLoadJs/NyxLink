@@ -519,6 +519,7 @@ export class Rest {
         });
         if (res === undefined || res === null) return null;
         if (!Array.isArray(res)) throw new ProtocolResponseError('decode tracks', 'track array');
+        if (res.length !== encodedTracks.length) throw new ProtocolResponseError('decode tracks', 'track count');
         for (const track of res) validateTrackResponse(track, 'decode tracks');
         return res;
     }

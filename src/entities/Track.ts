@@ -23,6 +23,8 @@ export class Track {
     public requester: any;
     public origin?: string;
     public backend?: BackendKind;
+    public details?: Array<string | null>;
+    public messageFlags?: number;
     public pluginInfo: Record<string, any>;
     public userData: Record<string, any>;
     public retries: number = 0;
@@ -44,6 +46,12 @@ export class Track {
         this.requester = requester || normalized.userData?.requester;
         this.origin = origin;
         if (data.backend === 'lavalink' || data.backend === 'nodelink') this.backend = data.backend;
+        if (Array.isArray(data.details) && data.details.every(item => item === null || typeof item === 'string')) {
+            this.details = [...data.details];
+        }
+        if (typeof data.messageFlags === 'number' && Number.isInteger(data.messageFlags) && data.messageFlags >= 0 && data.messageFlags <= 3) {
+            this.messageFlags = data.messageFlags;
+        }
         this.pluginInfo = normalized.pluginInfo ?? {};
         this.userData = normalized.userData ?? {};
 
@@ -206,6 +214,8 @@ export class Track {
             pluginInfo: this.pluginInfo,
             userData: this.userData,
             backend: this.backend,
+            ...(this.details !== undefined ? { details: [...this.details] } : {}),
+            ...(this.messageFlags !== undefined ? { messageFlags: this.messageFlags } : {}),
         };
     }
 }

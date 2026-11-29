@@ -2529,6 +2529,8 @@ export interface ITimescale {
 
 ```ts
 export interface ITrack {
+    details?: Array<string | null>;
+    messageFlags?: number;
     backend?: BackendKind;
     encoded: string;
     info: ITrackInfo;
@@ -5886,6 +5888,8 @@ export declare class Track {
     requester: any;
     origin?: string;
     backend?: BackendKind;
+    details?: Array<string | null>;
+    messageFlags?: number;
     pluginInfo: Record<string, any>;
     userData: Record<string, any>;
     retries: number;

@@ -31,6 +31,14 @@ export function validateTrackResponse(value: unknown, operation = 'decode track'
             throw new ProtocolResponseError(operation, key);
         }
     }
+    if (value.details !== undefined && (!Array.isArray(value.details) ||
+        !value.details.every(item => item === null || typeof item === 'string'))) {
+        throw new ProtocolResponseError(operation, 'track details');
+    }
+    if (value.messageFlags !== undefined && (typeof value.messageFlags !== 'number' ||
+        !Number.isInteger(value.messageFlags) || value.messageFlags < 0 || value.messageFlags > 3)) {
+        throw new ProtocolResponseError(operation, 'track message flags');
+    }
     // Some providers omit these optional wire metadata objects.
     for (const key of ['pluginInfo', 'userData'] as const) {
         if (value[key] !== undefined && value[key] !== null && !record(value[key])) {
