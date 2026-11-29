@@ -128,7 +128,7 @@ export class SearchService {
                     if (nodeLinkSources.has(platform) || requiresNodeLink(platform) || platform === 'sprec') {
                         // LavaSrc advertises the same prefix for these sources. Keep the native
                         // NodeLink gate for every other extension and for unverified plugins.
-                        const shared = { spsearch: 'spotify', sprec: 'spotify', amsearch: 'applemusic', dzsearch: 'deezer', tdsearch: 'tidal' } as const;
+                        const shared = { spsearch: 'spotify', sprec: 'spotify', amsearch: 'applemusic', dzsearch: 'deezer', tdsearch: 'tidal', jssearch: 'jiosaavn' } as const;
                         const provider = Object.hasOwn(shared, platform) ? shared[platform as keyof typeof shared] : undefined;
                         const lavaSrc = node.backend?.kind === 'lavalink' && provider !== undefined &&
                             node.backend.plugins.some(plugin => ['lavasrc', 'lavasrc-plugin'].includes(plugin.name.toLowerCase())) &&

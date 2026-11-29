@@ -88,7 +88,9 @@ The manager accepts canonical names and verified native prefixes:
 | Shazam | shazam | shsearch |
 | Songlink | songlink | slsearch |
 
-These prefixes were checked against NodeLink revision `97bbce1e169f18811c69836e3d0fa7f87e1d13fe`. Amazon Music uses the unambiguous `azsearch` prefix rather than its overlapping `amsearch` alias. Last.fm and Shazam are discovery providers; Songlink resolves links rather than supplying an independent audio catalogue. Actual playback remains dependent on the configured backend and provider.
+Additional canonical aliases checked against NodeLink `4a9a6c9d553be3f64b442a2f59caca6d258e0da6`: QQ Music (`qqsearch`), NetEase (`ntsearch`), JioSaavn (`jssearch`), Qobuz (`qbsearch`), Yandex Music (`ymsearch`), VK Music (`vksearch`), Bandcamp (`bcsearch`), Audiomack (`admsearch`), and Anghami (`agsearch`). The same disabled-source policy applies to canonical names and known prefixes, including Qobuz ISRC lookup (`qbisrc`). JioSaavn shares a prefix with LavaSrc and is allowed on a Lavalink node advertising the provider and plugin. Qobuz and Yandex also have shared upstream prefixes; actual provider availability and playback are not asserted. QQ Music, NetEase and Anghami are routed to NodeLink for the verified native contracts.
+
+The original four prefixes above were checked against NodeLink revision `97bbce1e169f18811c69836e3d0fa7f87e1d13fe`. Amazon Music uses the unambiguous `azsearch` prefix rather than its overlapping `amsearch` alias. Last.fm and Shazam are discovery providers; Songlink resolves links rather than supplying an independent audio catalogue. Actual playback remains dependent on the configured backend and provider.
 
 An explicit `node` in Manager.search now routes to that node, without local Spotify/Deezer interception. Provider names and recognized prefix aliases are matched case-insensitively against disabledSources. Empty searches may try configured fallback platforms; a provider error is returned, not silently retried against another provider. Apple Music's pinned NodeLink implementation does not advertise an `amrec` recommendation prefix, so NyxLink uses its existing fallback path.
 

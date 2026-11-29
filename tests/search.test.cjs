@@ -365,3 +365,41 @@ test('optional malformed playlist fields do not discard playable tracks or inven
   assert.deepEqual(result.playlistMetadata, { totalDuration: null, isExplicit: false, updatedAt: null });
   assert.equal(result.tracks.length, 1);
 });
+
+test('verified international provider aliases resolve and respect disabled-source policy', () => {
+  const { sourcePrefix, sourceProvider, disabledSource, requiresNodeLink } = require('../dist/src/search/SourceRouting');
+  const pairs = { qqmusic: 'qqsearch', netease: 'ntsearch', jiosaavn: 'jssearch', qobuz: 'qbsearch',
+    yandexmusic: 'ymsearch', vkmusic: 'vksearch', bandcamp: 'bcsearch', audiomack: 'admsearch', anghami: 'agsearch' };
+  for (const [name, prefix] of Object.entries(pairs)) {
+    assert.equal(sourcePrefix(name.toUpperCase()), prefix);
+    assert.equal(sourceProvider(prefix), name);
+    assert.equal(disabledSource(prefix, [name]), true);
+    assert.equal(disabledSource(name, [prefix.toUpperCase()]), true);
+  }
+  assert.equal(disabledSource('qbisrc', ['qobuz']), true);
+  for (const name of ['qqmusic', 'netease', 'anghami']) assert.equal(requiresNodeLink(name), true);
+  for (const name of ['jiosaavn', 'qobuz', 'yandexmusic']) assert.equal(requiresNodeLink(name), false);
+});
+
+test('NodeLink-only canonical sources are blocked on an explicit Lavalink node', async t => {
+  const { manager, node } = fixture(t);
+  let calls = 0;
+  node.rest.loadTracks = async () => { calls++; return { loadType: 'empty', data: {} }; };
+  for (const source of ['qqmusic', 'netease', 'anghami']) {
+    await assert.rejects(manager.search({ query: 'Song', source, node: node.identifier }), /unavailable/i);
+  }
+  assert.equal(calls, 0);
+});
+
+test('JioSaavn uses its shared prefix on an advertised LavaSrc node', async t => {
+  const { manager, node } = fixture(t);
+  const { LavalinkAdapter } = require('../dist');
+  node.backend = new LavalinkAdapter('4.2.2', new Set(['source:jiosaavn']), [{ name: 'lavasrc', version: 'fixture' }]);
+  const calls = [];
+  node.rest.loadTracks = async identifier => { calls.push(identifier); return { loadType: 'empty', data: {} }; };
+  await manager.search({ query: 'Song', source: 'jiosaavn', node: node.identifier });
+  assert.deepEqual(calls, ['jssearch:Song']);
+  manager.options.sources.disabledSources = ['JIOSAAVN'];
+  await assert.rejects(manager.search({ query: 'Song', source: 'jssearch', node: node.identifier }), /disabled/i);
+  assert.equal(calls.length, 1);
+});
