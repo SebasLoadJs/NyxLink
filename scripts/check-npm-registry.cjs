@@ -34,6 +34,17 @@ function inspectRegistry(manifestValue, metadata) {
   });
 }
 
+// Inspect prospective release versions without editing package.json or granting approval.
+function inspectReleaseLine(manifestValue, metadata) {
+  const current = validateReleaseManifest(manifestValue);
+  const base = current.version.replace(/-(?:dev|rc)\.\d+$/, '');
+  const candidates = [[current.version, current.channel], [base + '-rc.1', 'next'], [base, 'latest']];
+  const distinct = new Map(candidates);
+  return [...distinct].map(([version, tag]) => inspectRegistry({
+    ...manifestValue, version, publishConfig: { ...manifestValue.publishConfig, tag },
+  }, metadata));
+}
+
 async function fetchRegistry(fetcher = fetch) {
   const result = await fetcher('https://registry.npmjs.org/nyxlink', {
     signal: AbortSignal.timeout(15000),
@@ -64,7 +75,13 @@ function isPublicationBlocked(summary, options) {
 }
 
 async function main() {
-  const options = parseArguments(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === '--release-line') {
+    const candidates = inspectReleaseLine(manifest, await fetchRegistry());
+    console.log(JSON.stringify({ candidates, publicationPerformed: false }, null, 2));
+    return;
+  }
+  const options = parseArguments(args);
   const summary = inspectRegistry(manifest, await fetchRegistry());
   console.log(JSON.stringify({ ...summary, reportOnly: options.reportOnly }, null, 2));
   if (isPublicationBlocked(summary, options)) {
@@ -82,4 +99,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { inspectRegistry, fetchRegistry, parseArguments, isPublicationBlocked };
+module.exports = { inspectRegistry, inspectReleaseLine, fetchRegistry, parseArguments, isPublicationBlocked };

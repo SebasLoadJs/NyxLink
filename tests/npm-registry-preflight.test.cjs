@@ -85,3 +85,14 @@ test('a published version blocks prepublish but never fails an informational tag
   assert.equal(isPublicationBlocked(unused, parseArguments(['--report-only'])), false);
   assert.throws(() => isPublicationBlocked({}, { reportOnly: true }), TypeError);
 });
+
+test('release-line inventory checks exact dev, first RC and stable without mutating the manifest',()=>{
+ const {inspectReleaseLine}=require('../scripts/check-npm-registry.cjs');
+ const planned=fixture('5.4.0-dev.1','dev');const before=JSON.stringify(planned);
+ const data={...registry,versions:{...registry.versions,'5.4.0-rc.1':{version:'5.4.0-rc.1'}}};
+ const result=inspectReleaseLine(planned,data);
+ assert.deepEqual(result.map(r=>[r.plannedVersion,r.plannedChannel,r.registryVersionUnused]),[['5.4.0-dev.1','dev',true],['5.4.0-rc.1','next',false],['5.4.0','latest',true]]);
+ assert.ok(result.every(r=>!r.publicationApproved&&!r.publicationPerformed&&!r.npmPublishPermissionVerified));
+ assert.equal(JSON.stringify(planned),before);
+ assert.equal(inspectReleaseLine(fixture('5.4.0','latest'),data).length,2);
+});

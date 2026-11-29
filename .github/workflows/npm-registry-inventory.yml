@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/npm-registry-inventory.yml'
       - 'package.json'
+      - 'scripts/check-npm-registry.cjs'
+      - 'scripts/release-policy.cjs'
 permissions:
   contents: read
 jobs:
@@ -13,8 +15,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Inspect published versions and distribution tags (read-only)
         run: npm view nyxlink versions dist-tags --json --registry=https://registry.npmjs.org/ --fetch-retries=0 --fetch-timeout=30000
+      - name: Check prospective RC and stable version collisions without publication
+        run: |
+          mkdir -p .runtime/npm-registry
+          node scripts/check-npm-registry.cjs --release-line > .runtime/npm-registry/release-line.json
+          cat .runtime/npm-registry/release-line.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-release-line-inventory
+          path: .runtime/npm-registry/release-line.json
+          if-no-files-found: error
+          retention-days: 14
