@@ -16,7 +16,9 @@ const revisions = Object.freeze({
   "267": "e84a0a35958650d252461418123a5c82aef8395a",
   "268": "2f62c8b4d873636cff58062597f943ef9579a5b7",
   "269": "7df140312bf06214366b07c8a2a93acc93c76712",
-  "270": "017c6cc7ae341ba105849647711fc90d552b1d76"
+  "270": "017c6cc7ae341ba105849647711fc90d552b1d76",
+  "266-merged": "e7a7b1644cfa5f97e08c48494a88d8ac544f0453",
+  "267-merged": "e7a7b1644cfa5f97e08c48494a88d8ac544f0453"
 });
 const moduleAt = file => import(pathToFileURL(path.join(root,'dist','src',file)).href);
 function tone(ms, amplitude = 0.4, floating = false) {
@@ -48,6 +50,7 @@ test('pinned NodeLink proposal module interoperability (no live Discord or provi
       assert.equal(m.credits[0].role,'composer');
       break;
     }
+    case '266-merged':
     case '266': {
       const {buildPlaybackLyrics,activeLyricsIndices}=await moduleAt('modules/playbackLyrics.js');
       const {summarizeLyricsTiming}=await moduleAt('modules/lyricsTiming.js');
@@ -79,6 +82,7 @@ test('pinned NodeLink proposal module interoperability (no live Discord or provi
       }
       break;
     }
+    case '267-merged':
     case '267': {
       const {AudioVisualization}=await moduleAt('playback/processing/AudioVisualization.js');
       const transform=new AudioVisualization(),input=tone(120);

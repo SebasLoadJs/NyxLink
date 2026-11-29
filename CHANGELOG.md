@@ -2,13 +2,18 @@
 
 This changelog documents published releases and unreleased development changes.
 
-## [Unreleased — 5.4.0-dev.1]
+## [Unreleased — planned 5.4.0-rc.1]
+
+- Revalidate the Advanced Lyrics and AudioVisualization modules against the official NodeLink dev revision after upstream merges, in addition to the six isolated proposal checks. Results pending; no RC publication claimed.
+
+## [5.4.0-dev.1] — 2026-11-29
 
 - Added optional validated rich track media metadata, including artist/album artwork, colors, credits and motion artwork, without changing legacy track payloads.
 - Added explicit NodeLink media lookup with bounded provider identity validation and no node circuit penalty for optional provider outages.
 - Added detached typed snapshots of visualization, musical analysis and Protected audio processing telemetry, plus advanced lyric annotations and a reader for playback lyric events.
 - Reconciled the published 5.3 maintenance history into `dev`, preserving development commits; aligned the manifest with the new development line and the `dev` npm channel.
-- Added public registry inventory and regression tests. Upstream NodeLink proposals and real fork/live acceptance remain pending. No 5.4 npm publication is claimed.
+- Added public registry inventory, OIDC staging, exact archive integrity and consumer validation. The published dev package passed 21 public installation checks on each of Node 22 and 24. Real voice and long soak remain pending; no RC or stable 5.4 publication is claimed.
+- Added backend administration, typed lyrics, native metrics, bounded binary plugin responses, scoped plugin events/routes, capability snapshots and ownership/session fences. Added pinned Lavalink plugin and NodeLink proposal interoperability tests. The XM 0.2.8 native incompatibility remains explicitly excluded from positive compatibility claims.
 
 ## [5.3.0] — 2026-11-25
 

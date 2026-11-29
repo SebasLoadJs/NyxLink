@@ -29,24 +29,36 @@ jobs:
       matrix:
         include:
           - proposal: '265'
+            repository: SebasLoadJs/NodeLink
             revision: d0c3f9348a28d2e3fbc5e7f689cae6e86fadad9a
           - proposal: '266'
+            repository: SebasLoadJs/NodeLink
             revision: 0c0c8ff8e757124f9bda5f4132617e9d9580da24
           - proposal: '267'
+            repository: SebasLoadJs/NodeLink
             revision: e84a0a35958650d252461418123a5c82aef8395a
           - proposal: '268'
+            repository: SebasLoadJs/NodeLink
             revision: 2f62c8b4d873636cff58062597f943ef9579a5b7
           - proposal: '269'
+            repository: SebasLoadJs/NodeLink
             revision: 7df140312bf06214366b07c8a2a93acc93c76712
           - proposal: '270'
+            repository: SebasLoadJs/NodeLink
             revision: 017c6cc7ae341ba105849647711fc90d552b1d76
+          - proposal: '266-merged'
+            repository: PerformanC/NodeLink
+            revision: e7a7b1644cfa5f97e08c48494a88d8ac544f0453
+          - proposal: '267-merged'
+            repository: PerformanC/NodeLink
+            revision: e7a7b1644cfa5f97e08c48494a88d8ac544f0453
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: SebasLoadJs/NodeLink
+          repository: ${{ matrix.repository }}
           ref: ${{ matrix.revision }}
           path: .runtime/nodelink-proposal
           persist-credentials: false
@@ -57,7 +69,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
-      - name: Confirm exact fork revision
+      - name: Confirm exact repository revision
         working-directory: .runtime/nodelink-proposal
         env:
           EXPECTED_REVISION: ${{ matrix.revision }}
