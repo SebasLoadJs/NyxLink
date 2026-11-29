@@ -916,14 +916,15 @@ export class Node {
     const messageGeneration = this.backendGeneration;
     const messageBackend = this.backend;
     const messageSession = this.sessionId;
-    // Raw observers receive a detached event object. Their mutations cannot
-    // rewrite core playback events or the registered plugin contract.
-    this.manager.emit("nodeRaw", this, payload.op === 'event' ? structuredClone(payload) : payload);
+    // All raw observers receive detached messages, including ready, stats and
+    // playerUpdate. Observers cannot rewrite core state or plugin contracts.
+    this.manager.emit("nodeRaw", this, structuredClone(payload));
     const currentPluginEvent = () => !this.destroyed && !this.manager.destroyed &&
         this.socket === messageSocket && this.backendGeneration === messageGeneration &&
         this.backend === messageBackend && this.sessionId === messageSession;
+    if (!currentPluginEvent()) return;
     this.manager.pluginEvents?.dispatch(this, payload, currentPluginEvent);
-    if (payload.op === 'event' && !currentPluginEvent()) return;
+    if (!currentPluginEvent()) return;
 
     if (payload.op === 'event' && (payload.type === 'SourceHealthSnapshotEvent' || payload.type === 'SourceHealthChangeEvent')) {
       await this.backendReady;
@@ -1032,6 +1033,15 @@ export class Node {
           break;
         }
         const currentState = payload.state;
+        if (!currentState || typeof currentState !== 'object' || Array.isArray(currentState) ||
+            typeof currentState.connected !== 'boolean' ||
+            typeof currentState.position !== 'number' || !Number.isFinite(currentState.position) || currentState.position < 0 ||
+            typeof currentState.time !== 'number' || !Number.isFinite(currentState.time) || currentState.time < 0 ||
+            typeof currentState.ping !== 'number' || !Number.isFinite(currentState.ping) ||
+            (currentState.ping < 0 && currentState.ping !== -1)) {
+          this.manager.emit('debug', `NyxLink > Node > Rejected invalid player state from ${this.identifier}.`);
+          return;
+        }
         const lastState = player.get<{
           connected: boolean;
           position: number;
@@ -1122,9 +1132,13 @@ export class Node {
           time: currentState.time,
         });
 
-        this.manager.emit("playerUpdate", player, player.current ?? null, payload);
+        // The public observation must not alter the validated connection state.
+        this.manager.emit("playerUpdate", player, player.current ?? null, structuredClone(payload));
+        const stillOwnsPlayer = () => currentPluginEvent() && !player.destroyed &&
+            player.node === this && this.manager.players.get(player.guildId) === player;
+        if (!stillOwnsPlayer()) return;
         player.voice.check(currentState.connected);
-        player.requestQueuePreload?.();
+        if (stillOwnsPlayer()) player.requestQueuePreload?.();
         break;
       case "event":
         if ((payload as any).type === "WorkerFailedEvent") {
