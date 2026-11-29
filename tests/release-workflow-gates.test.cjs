@@ -29,8 +29,8 @@ test('immutable tags also run extended, not merely smoke, backend endurance', ()
   assert.match(extended, /seconds: '600'/);
 });
 
-test('manual and tag release validation remain read-only and cannot publish packages', () => {
-  for (const data of [release, manual, extended]) {
+test('tag release and endurance validation remain read-only and cannot publish packages', () => {
+  for (const data of [release, extended]) {
     assert.match(data, /permissions:\s*\n\s*contents: read/);
     assert.doesNotMatch(data, /^\s*(?:run:|-)\s*(?:npm|pnpm|npx)\s+publish\b/m);
     assert.doesNotMatch(data, /NODE_AUTH_TOKEN|NPM_TOKEN|id-token:\s*write/);
@@ -87,4 +87,19 @@ test('dedicated soak verifies only the report from the current CI run attempt',(
  assert.match(data,/NYXLINK_SOAK_RUN_KEY: ci-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
  assert.ok(data.includes('reports=(.runtime/soak/"$NYXLINK_SOAK_RUN_KEY"/*.json)'));
  assert.doesNotMatch(data,/reports=\(\.runtime\/soak\/\*\.json\)/);
+});
+
+test('npm OIDC staging is explicit, development-only and isolated from validation',()=>{
+ assert.match(manual,/workflow_dispatch:/);
+ assert.doesNotMatch(manual,/^  (push|pull_request|schedule):/m);
+ assert.match(manual,/default: false/);
+ assert.match(manual,/if: inputs\.stage == true/);
+ assert.match(manual,/needs: validate/);
+ assert.match(manual,/id-token: write/);
+ assert.equal((manual.match(/id-token: write/g)||[]).length,1);
+ assert.doesNotMatch(manual.split('\n  stage:\n')[0],/id-token: write/);
+ assert.doesNotMatch(manual,/NODE_AUTH_TOKEN|NPM_TOKEN|\bnpm publish\b|\bnpm dist-tag (?:add|rm)\b/);
+ assert.match(manual,/npm stage publish "\.\/\$archive" --tag dev/);
+ assert.match(manual,/sha256sum -c -/);
+ assert.match(manual,/verify-stage-artifact\.cjs/);
 });
