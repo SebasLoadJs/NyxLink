@@ -37,3 +37,7 @@ Upstream dev advanced from `86c6a00d022cbf1cafdbc5eea39a2b7033637485` to `f0c1f5
 | #270 | `017c6cc7ae341ba105849647711fc90d552b1d76` |
 
 Compatibility remains pending CI. No changes are pushed to the NodeLink proposals by this refresh.
+
+## 2026-11-29 — TTML timing refresh
+
+All six proposal modules passed at `7b2d4ef` ([CI](https://github.com/SebasLoadJs/NyxLink/actions/runs/46111460976)). The stable candidate `9b609d2` passed all six triggered general workflows, with 1,196 tests per Node version and 29 Redis tests per version; its proposal evidence refers to the earlier tested revision. PR #266 subsequently advanced by three commits to `0c0c8ff8e757124f9bda5f4132617e9d9580da24`, changing only TTML timing implementation and its generated JavaScript. The refreshed matrix tests actual parser output through playback lyrics and the SDK event reader for relative TTML times, absolute iTunes times and bare seconds; it remains synthetic interoperability, not provider or audible acceptance. The other five PR heads remain unchanged and all six remain open. No SDK source or stable branch changes are made by this refresh.

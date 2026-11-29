@@ -12,7 +12,7 @@ const expected = process.env.NYXLINK_NODELINK_PROPOSAL_REVISION;
 const proposal = process.env.NYXLINK_NODELINK_PROPOSAL;
 const revisions = Object.freeze({
   "265": "d0c3f9348a28d2e3fbc5e7f689cae6e86fadad9a",
-  "266": "13c12ad1653436ed4ff96626d422f54ae65f4fca",
+  "266": "0c0c8ff8e757124f9bda5f4132617e9d9580da24",
   "267": "e84a0a35958650d252461418123a5c82aef8395a",
   "268": "2f62c8b4d873636cff58062597f943ef9579a5b7",
   "269": "7df140312bf06214366b07c8a2a93acc93c76712",
@@ -59,6 +59,24 @@ test('pinned NodeLink proposal module interoperability (no live Discord or provi
       assert.deepEqual(observed.activeLineIndices,[0,1]);assert.equal(observed.line.plugin.agent,'v2');
       const found=sdk.readNodeLinkLyricsEvent({op:'event',type:'LyricsFoundEvent',guildId:raw.guildId,lyrics:{text:'Primary\nHarmony',lines,synced:true}});
       assert.equal(found.lyrics.lines[0].plugin.alternatives[0].text,'Principal');
+      // Exercise actual revised TTML parser output, not just hand-built lines.
+      const {parseTtmlLyrics,parseTtmlTime}=await moduleAt('modules/ttmlLyrics.js');
+      assert.equal(parseTtmlTime('1.25'),1250);
+      assert.equal(parseTtmlTime('250ms'),250);
+      assert.equal(parseTtmlTime('12f'),undefined);
+      const relative=parseTtmlLyrics('<tt><body begin="2s"><div begin="1s"><p begin="1s" dur="2s"><span begin="0.25s" dur="0.5s">Fixture</span></p></div></body></tt>');
+      const absolute=parseTtmlLyrics('<tt itunes:timing="Word"><body begin="2s"><div><p begin="4s" end="6s"><span begin="4.25s" end="4.75s">Fixture</span></p></div></body></tt>');
+      for(const parsed of [relative,absolute]){
+        assert.equal(parsed.synced,true);
+        assert.equal(parsed.lines.length,1);
+        const wire=buildPlaybackLyrics(parsed);
+        const observed=sdk.readNodeLinkLyricsEvent({op:'event',type:'LyricsFoundEvent',guildId:raw.guildId,lyrics:{text:'Fixture',synced:true,lines:wire}});
+        assert.equal(observed.lyrics.lines[0].timestamp,4000);
+        assert.equal(observed.lyrics.lines[0].duration,2000);
+        assert.deepEqual(observed.lyrics.lines[0].words,[{text:'Fixture',time:4250,duration:500}]);
+        assert.deepEqual(activeLyricsIndices(wire,4250),[0]);
+        assert.deepEqual(activeLyricsIndices(wire,6000),[]);
+      }
       break;
     }
     case '267': {

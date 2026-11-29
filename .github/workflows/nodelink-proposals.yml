@@ -31,7 +31,7 @@ jobs:
           - proposal: '265'
             revision: d0c3f9348a28d2e3fbc5e7f689cae6e86fadad9a
           - proposal: '266'
-            revision: 13c12ad1653436ed4ff96626d422f54ae65f4fca
+            revision: 0c0c8ff8e757124f9bda5f4132617e9d9580da24
           - proposal: '267'
             revision: e84a0a35958650d252461418123a5c82aef8395a
           - proposal: '268'
