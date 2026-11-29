@@ -27,7 +27,7 @@ Reports are written under `.runtime/plugin-matrix/`. The lab uses generated orig
 
 ## Candidate cause, not yet proven
 
-The [pinned probe](https://github.com/esmBot/lava-xm-plugin/blob/v0.2.8/src/main/java/net/esmbot/lavaxm/LavaXmContainerProbe.java) instantiates the native Player, sets sample-skip flags, calls loadModuleFromMemory, then obtains Module and FrameInfo without starting playback. The precise native call that crashes has not been identified. A source-level change must be validated against the Java binding and native library in the same isolated lab; no untested patch is presented as a fix. The upstream release endpoint still reported v0.2.8 on 2026-11-27.
+The [pinned probe](https://github.com/esmBot/lava-xm-plugin/blob/v0.2.8/src/main/java/net/esmbot/lavaxm/LavaXmContainerProbe.java) instantiates the native Player, sets sample-skip flags, calls loadModuleFromMemory, then obtains Module and FrameInfo without starting playback. The precise native call that crashes has not been identified. A source-level change must be validated against the Java binding and native library in the same isolated lab; no untested patch is presented as a fix. The upstream release endpoint still reported v0.2.8 on 2026-11-29 (release published 2025-07-06); no replacement release has been verified. The regular pinned Lavalink plugin integration job passed on 2026-11-29, but it is not the expanded XM matrix and does not clear this native incident.
 
 ## Operator guidance
 
