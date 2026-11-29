@@ -5328,6 +5328,23 @@ export declare class SearchResult {
         selectedTrack: number;
         duration: number;
     };
+    playlistMetadata?: {
+        identifier?: string | null;
+        uri?: string | null;
+        artworkUrl?: string | null;
+        author?: string | null;
+        authorUrl?: string | null;
+        sourceName?: string | null;
+        totalTracks?: number | null;
+        loadedTracks?: number;
+        totalDuration?: number | null;
+        loadedDuration?: number;
+        isPartial?: boolean | null;
+        isAlbum?: boolean | null;
+        isExplicit?: boolean | null;
+        createdAt?: string | null;
+        updatedAt?: string | null;
+    };
     exception?: {
         message: string;
         severity: string;

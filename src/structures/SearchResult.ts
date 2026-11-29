@@ -3,12 +3,59 @@ import type { IRESTLoadTracks, ITrack } from "../typings/Interfaces";
 import { LoadType, type TPartialTrackProperties } from "../typings/types";
 import { Track } from "../entities/Track";
 
+/** Preserve the extended collection info without changing the legacy duration or inventing totals. */
+function readPlaylistMetadata(value: unknown): SearchResult['playlistMetadata'] {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const info = value as Record<string, unknown>;
+    const result: NonNullable<SearchResult['playlistMetadata']> = {};
+    for (const key of ['identifier', 'uri', 'artworkUrl', 'author', 'authorUrl', 'sourceName'] as const) {
+        const field = info[key];
+        if (field === null || typeof field === 'string' && field.trim().length > 0 && field.length <= 16384) result[key] = field;
+    }
+    for (const key of ['totalTracks', 'totalDuration'] as const) {
+        const field = info[key];
+        if (field === null || typeof field === 'number' && Number.isSafeInteger(field) && field >= 0) result[key] = field;
+    }
+    for (const key of ['loadedTracks', 'loadedDuration'] as const) {
+        const field = info[key];
+        if (typeof field === 'number' && Number.isSafeInteger(field) && field >= 0) result[key] = field;
+    }
+    for (const key of ['isPartial', 'isAlbum', 'isExplicit'] as const) {
+        const field = info[key];
+        if (field === null || typeof field === 'boolean') result[key] = field;
+    }
+    for (const key of ['createdAt', 'updatedAt'] as const) {
+        const field = info[key];
+        if (field === null || typeof field === 'string' && field.length <= 64 &&
+            /^\d{4}-\d{2}-\d{2}T/.test(field) && Number.isFinite(Date.parse(field))) result[key] = field;
+    }
+    return Object.keys(result).length > 0 ? result : undefined;
+}
+
 export class SearchResult {
     public loadType: LoadType;
     public tracks: Track[];
     /** Original collection metadata, detached from the wire response. */
     public playlistPluginInfo?: Record<string, unknown>;
     public playlistInfo?: { name: string; selectedTrack: number; duration: number };
+    /** Optional upstream collection metadata; counts describe the server response before SDK limits. */
+    public playlistMetadata?: {
+        identifier?: string | null;
+        uri?: string | null;
+        artworkUrl?: string | null;
+        author?: string | null;
+        authorUrl?: string | null;
+        sourceName?: string | null;
+        totalTracks?: number | null;
+        loadedTracks?: number;
+        totalDuration?: number | null;
+        loadedDuration?: number;
+        isPartial?: boolean | null;
+        isAlbum?: boolean | null;
+        isExplicit?: boolean | null;
+        createdAt?: string | null;
+        updatedAt?: string | null;
+    };
     public exception?: {
         message: string;
         severity: string;
@@ -30,6 +77,7 @@ export class SearchResult {
                 this.tracks = response.data.tracks
                     .slice(0, playlistLoadLimit)
                     .map((track: ITrack) => new Track(track, requester, undefined, partialTrackOptions));
+                this.playlistMetadata = readPlaylistMetadata(response.data.info);
                 this.playlistInfo = {
                     duration: response.data.tracks.reduce(
                         (acc: number, cur: ITrack) => acc + (cur.info.length || 0),

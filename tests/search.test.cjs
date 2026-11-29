@@ -321,3 +321,47 @@ test('new backend inventory does not coalesce with an older pending search of th
   await rejected;
   assert.equal(calls, 2);
 });
+
+test('extended playlist metadata survives manager search without changing legacy duration or client limit', async t => {
+  const { manager, node } = fixture(t, { playlistLoadLimit: 1, cache: { ttlMs: 10000 } });
+  const metadata = { identifier: 'album-id', uri: 'https://example.com/album/album-id', artworkUrl: null,
+    author: 'Artist', authorUrl: null, sourceName: 'spotify', totalTracks: 20, loadedTracks: 2,
+    totalDuration: null, loadedDuration: 2000, isPartial: true, isAlbum: true, isExplicit: false,
+    createdAt: '2026-01-01T00:00:00.000Z' };
+  const raw = { loadType: 'playlist', data: { info: { name: 'Album', selectedTrack: -1, ...metadata },
+    pluginInfo: { legacy: 'kept' }, tracks: [record(), record()] } };
+  let calls = 0;
+  node.rest.loadTracks = async () => { calls++; return raw; };
+  const first = await manager.search({ query: 'https://example.com/album/album-id' });
+  assert.deepEqual(first.playlistMetadata, metadata);
+  assert.deepEqual(first.playlistInfo, { name: 'Album', selectedTrack: -1, duration: 2000 });
+  assert.deepEqual(first.playlistPluginInfo, { legacy: 'kept' });
+  assert.equal(first.tracks.length, 1);
+  first.playlistMetadata.author = 'changed';
+  const second = await manager.search({ query: 'https://example.com/album/album-id' });
+  assert.equal(calls, 1);
+  assert.equal(second.playlistMetadata.author, 'Artist');
+  assert.equal(raw.data.info.author, 'Artist');
+});
+
+test('legacy playlist responses do not fabricate extended fields', () => {
+  const { SearchResult } = require('../dist');
+  const result = new SearchResult({ loadType: 'playlist', data: {
+    info: { name: 'Legacy', selectedTrack: 0 }, tracks: [record()], pluginInfo: {}
+  } });
+  assert.equal(result.playlistMetadata, undefined);
+  assert.deepEqual(result.playlistInfo, { name: 'Legacy', selectedTrack: 0, duration: 1000 });
+  assert.equal(new SearchResult({ loadType: 'empty', data: {} }).playlistMetadata, undefined);
+});
+
+test('optional malformed playlist fields do not discard playable tracks or invent totals', () => {
+  const { SearchResult } = require('../dist');
+  const result = new SearchResult({ loadType: 'playlist', data: {
+    info: { name: 'Partial', selectedTrack: -1, totalTracks: -1, loadedTracks: 1.5,
+      loadedDuration: Infinity, totalDuration: null, artworkUrl: {}, isAlbum: 'yes',
+      isExplicit: false, createdAt: 'invalid', updatedAt: null, unrelated: 'ignored' },
+    tracks: [record()], pluginInfo: {}
+  } });
+  assert.deepEqual(result.playlistMetadata, { totalDuration: null, isExplicit: false, updatedAt: null });
+  assert.equal(result.tracks.length, 1);
+});
