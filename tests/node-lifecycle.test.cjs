@@ -161,3 +161,43 @@ test('malformed WebSocket frames are not echoed into diagnostic events', async t
   assert.ok(messages.some(message=>message.includes('Rejected malformed payload')));
   assert.ok(messages.every(message=>!message.includes('malformed-private-token-sentinel')));
 });
+
+test('a replaced session cannot publish ready after its pending storage write', async t => {
+  const {node, manager} = createPlayer(t);
+  const started = deferred(), release = deferred();
+  manager.database.set = async () => { started.resolve(); await release.promise; };
+  const events = [];
+  manager.on('nodeReady', (_node, payload) => events.push(payload.sessionId));
+  const old = node.message({data:JSON.stringify({op:'ready',sessionId:'old-session',resumed:false})});
+  await started.promise;
+  node.sessionId = 'new-session';
+  release.resolve();
+  await old;
+  assert.deepEqual(events, []);
+});
+
+test('a ready state listener replacing the session prevents stale storage and publication', async t => {
+  const {node,manager} = createPlayer(t);
+  let writes=0, ready=0;
+  manager.database.set=async()=>{writes++;};
+  manager.on('nodeStateChange',(_node,_before,after)=>{
+    if(after===NodeState.READY) node.sessionId='new-session';
+  });
+  manager.on('nodeReady',()=>ready++);
+  await node.message({data:JSON.stringify({op:'ready',sessionId:'old-session',resumed:false})});
+  assert.equal(writes,0);
+  assert.equal(ready,0);
+});
+
+for (const eventName of ['nodeReady','nodeResume']) {
+  test(`a session replaced by ${eventName} cannot resume stale players`, async t=>{
+    const {node,manager}=createPlayer(t);
+    manager.options.resume=true;
+    node.enableResumeWithRetry=async()=>{};
+    let resumed=0;
+    node._resumePlayers=async()=>{resumed++;};
+    manager.on(eventName,()=>{node.sessionId='new-session';});
+    await node.message({data:JSON.stringify({op:'ready',sessionId:'old-session',resumed:true})});
+    assert.equal(resumed,0);
+  });
+}

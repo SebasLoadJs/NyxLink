@@ -39,3 +39,12 @@ test('non-NodeLink backend does not accept source-health events',async t=>{
  const {node}=createPlayer(t);
  await send(node,snapshot(10));assert.deepEqual(node.sourceHealth.list(),[]);
 });
+
+test('source health waiting for backend detection cannot cross a session replacement',async t=>{
+ const {node,manager}=createPlayer(t);setup(node);
+ node.sessionId='old-session';
+ const gate=deferred();node.backendReady=gate.promise;
+ let events=0;manager.on('sourceHealthSnapshot',()=>events++);
+ const pending=send(node,snapshot(10));node.sessionId='new-session';gate.resolve();await pending;
+ assert.equal(events,0);assert.deepEqual(node.sourceHealth.list(),[]);
+});

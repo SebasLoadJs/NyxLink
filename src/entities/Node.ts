@@ -930,7 +930,8 @@ export class Node {
     if (payload.op === 'event' && (payload.type === 'SourceHealthSnapshotEvent' || payload.type === 'SourceHealthChangeEvent')) {
       await this.backendReady;
       if (this.destroyed || this.manager.destroyed || !this.connected || !this.isNodeLink ||
-          this.socket !== messageSocket || this.backendGeneration !== messageGeneration) return;
+          this.socket !== messageSocket || this.backendGeneration !== messageGeneration ||
+          this.sessionId !== messageSession) return;
       let event;
       try { event = this.sourceHealth.apply(payload); }
       catch {
@@ -959,35 +960,42 @@ export class Node {
         if (!isSessionId(payload.sessionId) || typeof payload.resumed !== 'boolean') return;
         const readySocket = this.socket;
         const readyGeneration = this.backendGeneration;
+        const readyConnection = () => !this.destroyed && !this.manager.destroyed && this.connected &&
+          this.socket === readySocket && this.backendGeneration === readyGeneration;
         await this.backendReady;
-        if (this.destroyed || !this.connected || this.socket !== readySocket || this.backendGeneration !== readyGeneration) return;
+        if (!readyConnection()) return;
         this.manager.emit(
           "debug",
           `NyxLink > Node >> READY for ${this.identifier}. Resumed: ${payload.resumed}.`
         );
 
+        if (!readyConnection()) return;
         this.sessionId = payload.sessionId;
+        const readySession = this.sessionId;
+        const ownsReady = () => readyConnection() && this.sessionId === readySession;
         this.resumed = payload.resumed;
         this.reconnectAttempts = 0;
         if (this.readyTimeout) clearTimeout(this.readyTimeout);
         this.readyTimeout = undefined;
         this.setState(NodeState.READY);
-        if (this.destroyed || !this.connected) return;
+        if (!ownsReady()) return;
 
         await this.manager.database.set(this.sessionStoragePath, {
-          sessionId: this.sessionId,
+          sessionId: readySession,
         });
-        if (this.destroyed || !this.connected || this.socket !== readySocket || this.backendGeneration !== readyGeneration) return;
+        if (!ownsReady()) return;
 
         if (this.manager.options.resume) {
           void this.enableResumeWithRetry();
         }
 
         this.manager.emit("nodeReady", this, payload);
+        if (!ownsReady()) return;
 
         if (this.manager.options.resume) {
           if (this.resumed) {
             this.manager.emit("nodeResume", this);
+            if (!ownsReady()) return;
             this.pendingRecovery = false;
             this.cancelResumeWindow();
             this._resumePlayers();
