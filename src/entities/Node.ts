@@ -226,6 +226,7 @@ export class Node {
   private resumeUpdateTimeout?: NodeJS.Timeout;
   private resumeUpdateAttempts: number = 0;
   private resumeUpdateInProgress: boolean = false;
+  private resumeUpdateGeneration = 0;
   private resumeUpdateMaxAttempts: number = 5;
   private resumeUpdateBaseDelay: number = 2000;
   private resumeWindowTimeout?: NodeJS.Timeout;
@@ -570,6 +571,7 @@ export class Node {
   }
 
   private resetResumeUpdateState(): void {
+    this.resumeUpdateGeneration++;
     this.resumeUpdateAttempts = 0;
     this.resumeUpdateInProgress = false;
     if (this.resumeUpdateTimeout) {
@@ -613,8 +615,13 @@ export class Node {
     if (this.resumeUpdateTimeout) {
       clearTimeout(this.resumeUpdateTimeout);
     }
+    const generation = this.resumeUpdateGeneration;
+    const session = this.sessionId;
+    const socket = this.socket;
     this.resumeUpdateTimeout = setTimeout(() => {
+      if (this.resumeUpdateGeneration !== generation) return;
       this.resumeUpdateTimeout = undefined;
+      if (this.sessionId !== session || this.socket !== socket) return;
       void this.enableResumeWithRetry();
     }, delayMs);
   }
@@ -627,7 +634,9 @@ export class Node {
     this.resumeUpdateInProgress = true;
     const sessionId = this.sessionId;
     const socket = this.socket;
-    const active = () => !this.destroyed && this.connected && this.socket === socket && this.sessionId === sessionId;
+    const generation = this.resumeUpdateGeneration;
+    const active = () => !this.destroyed && !this.manager.destroyed && this.connected &&
+      this.socket === socket && this.sessionId === sessionId && this.resumeUpdateGeneration === generation;
     try {
       const response = await this.rest.updateSession(
         this.manager.options.resume,
@@ -656,7 +665,7 @@ export class Node {
           delay / 1000
         )}s. Error: ${error instanceof Error ? error.message : String(error)}`
       );
-      if (attempt < this.resumeUpdateMaxAttempts) {
+      if (active() && attempt < this.resumeUpdateMaxAttempts) {
         this.scheduleResumeUpdateRetry(delay);
       }
     } finally {
@@ -970,6 +979,7 @@ export class Node {
         );
 
         if (!readyConnection()) return;
+        if (this.sessionId !== payload.sessionId) this.resetResumeUpdateState();
         this.sessionId = payload.sessionId;
         const readySession = this.sessionId;
         const ownsReady = () => readyConnection() && this.sessionId === readySession;

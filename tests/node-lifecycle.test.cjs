@@ -201,3 +201,35 @@ for (const eventName of ['nodeReady','nodeResume']) {
     assert.equal(resumed,0);
   });
 }
+
+test('new ready session enables resume even while an older request is pending', async t => {
+  const {node,manager}=createPlayer(t);
+  manager.options.resume=true;
+  node.sessionId='old-session';
+  const first=deferred(), second=deferred();
+  const requests=[];
+  node.rest.updateSession=()=>{requests.push(node.sessionId);return requests.length===1?first.promise:second.promise;};
+  node._resumePlayers=async()=>{};
+  const old=node.enableResumeWithRetry();
+  await node.message({data:JSON.stringify({op:'ready',sessionId:'new-session',resumed:true})});
+  assert.deepEqual(requests,['old-session','new-session']);
+  first.reject(new Error('old failure'));
+  await old;
+  assert.equal(node.resumeUpdateInProgress,true);
+  assert.equal(node.resumeUpdateTimeout,undefined);
+  second.resolve({resuming:true,timeout:60});
+  await second.promise;
+  assert.equal(node.resumeUpdateInProgress,false);
+});
+
+test('replacing a ready session cancels retry timers from the previous session', async t=>{
+  const {node,manager}=createPlayer(t);
+  manager.options.resume=true;
+  node.sessionId='old-session';
+  node.scheduleResumeUpdateRetry(60000);
+  assert.ok(node.resumeUpdateTimeout);
+  node.rest.updateSession=async()=>({resuming:true,timeout:60});
+  node._resumePlayers=async()=>{};
+  await node.message({data:JSON.stringify({op:'ready',sessionId:'new-session',resumed:true})});
+  assert.equal(node.resumeUpdateTimeout,undefined);
+});
