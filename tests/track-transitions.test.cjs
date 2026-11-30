@@ -765,3 +765,23 @@ test('invalid seek events cannot overwrite the current position', async t => {
   assert.equal(player.current.position,0);
   assert.deepEqual(positions,[0]);
 });
+
+for (const scenario of ['unchanged', 'session replaced', 'backend generation replaced', 'intent superseded']) {
+  test(`trackStart preload respects event ownership: ${scenario}`, async t => {
+    const context = createPlayer(t);
+    const {manager, node, player, requests} = context;
+    const {playbackGuard} = require('../dist/src/players/PlaybackGuard.js');
+    const track = createTrack('preload-event-owner');
+    assert.equal(await player.play({track}), true);
+    const wire = echoedTrack(track, playbackRequests(requests).at(-1));
+    let preloads = 0;
+    player.requestQueuePreload = () => { preloads++; };
+    manager.on('trackStart', () => {
+      if (scenario === 'session replaced') node.sessionId = 'replacement-session';
+      if (scenario === 'backend generation replaced') node.invalidateBackendRefresh();
+      if (scenario === 'intent superseded') playbackGuard(player).invalidate();
+    });
+    await node.handleTrackStart(player, {track:wire});
+    assert.equal(preloads, scenario === 'unchanged' ? 1 : 0);
+  });
+}

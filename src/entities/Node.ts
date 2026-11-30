@@ -1338,6 +1338,14 @@ export class Node {
     }
 
     const trackForEvent = new (Structure.get("Track"))(trackData, player.current?.requester, undefined, this.manager.options.trackPartial ?? []);
+    // A synchronous trackStart listener can replace the session, player or playback intent.
+    // Never enqueue follow-up work for the event's previous owner.
+    const session = this.sessionId;
+    const socket = this.socket;
+    const generation = this.backendGeneration;
+    const backend = this.backend;
+    const guard = playbackGuard(player);
+    const ticket = guard.ticket;
     const quality = payload.playingQuality;
     if (this.backend?.kind === 'nodelink' && (quality === null ||
         typeof quality === 'number' && Number.isSafeInteger(quality) && quality > 0)) {
@@ -1345,7 +1353,12 @@ export class Node {
     } else {
       this.manager.emit("trackStart", player, trackForEvent);
     }
-    player.requestQueuePreload?.();
+    if (!this.destroyed && !this.manager.destroyed && !player.destroyed &&
+        this.sessionId === session && this.socket === socket && this.backendGeneration === generation &&
+        this.backend === backend && player.node === this &&
+        this.manager.players.get(player.guildId) === player && guard.isCurrent(ticket)) {
+      player.requestQueuePreload?.();
+    }
   }
 
   private async handleTrackEnd(player: any, payload: TrackEndEvent): Promise<void> {
