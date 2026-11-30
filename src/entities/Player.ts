@@ -1327,11 +1327,16 @@ export class Player {
     public async restart(options: RestartOptions = {}): Promise<boolean> {
         const guard = playbackGuard(this);
         const ticket = guard.ticket;
+        const node = this.node;
+        const session = node.sessionId;
+        const socket = node.socket;
+        const active = () => !this.destroyed && !this.manager.destroyed && !node.destroyed &&
+            this.node === node && node.sessionId === session && node.socket === socket && guard.isCurrent(ticket);
         const run = (operation: () => Promise<boolean>) => options[migrationRestart] ? operation() : this.commands.enqueue(operation);
-        if (this.destroyed) return false;
+        if (!active()) return false;
         this.manager.emit("debug", `NyxLink > Player#restart -> Restarting player for guild ${this.guildId}`);
         this.manager.emit("playerResuming", this);
-        if (this.destroyed || !guard.isCurrent(ticket)) return false;
+        if (!active()) return false;
 
         if (!this.voiceChannelId) {
             this.manager.emit("debug", `NyxLink > Player#restart >> Cannot restart player without a voiceChannelId for guild ${this.guildId}`);
@@ -1342,12 +1347,12 @@ export class Player {
             await this.connect();
         } catch (error) {
             this.manager.emit("debug", `NyxLink > Player#restart >> Voice connection failed for guild ${this.guildId}. Error: ${(error as Error).message}`);
-            if (this.destroyed || !guard.isCurrent(ticket)) return false;
+            if (!active()) return false;
             if (options.destroyOnFailure !== false) await this.destroy("Failed to establish voice connection on restart.");
             return false;
         }
 
-        if (this.destroyed || !guard.isCurrent(ticket)) return false;
+        if (!active()) return false;
 
         if (this.current) {
             const lastKnownPosition = this.get<number>("lastKnownPosition");
@@ -1359,8 +1364,9 @@ export class Player {
 
             if (isAlreadySync && this.playing) {
                 this.manager.emit("debug", `NyxLink > Player#restart >> Player already in sync for guild ${this.guildId}, skipping track restoration. (Resumed: ${this.node.resumed}, Sync: ${isAlreadySync})`);
+                if (!active()) return false;
                 this.manager.emit("playerResumed", this);
-                return true;
+                return active();
             }
 
             // A migration must use the captured source position, not stale telemetry
@@ -1394,43 +1400,44 @@ export class Player {
             }, options.suspendedFeatures);
 
             const restored = await run(async () => {
-                if (this.destroyed || !guard.isCurrent(ticket)) return false;
-                if (!await this.restoreVoiceForRestart(ticket)) return false;
+                if (!active()) return false;
+                if (!await this.restoreVoiceForRestart(ticket, active)) return false;
                 await this.sendPlayerUpdate(payload);
-                return !this.destroyed && guard.isCurrent(ticket);
+                return active();
             });
             if (!restored) return false;
 
         } else if (this.queue.size > 0 && options.startQueued !== false) {
             this.manager.emit("debug", `NyxLink > Player#restart -> No current track, playing first from queue for guild ${this.guildId}`);
             if (!await run(async () => {
-                if (!await this.restoreVoiceForRestart(ticket)) return false;
+                if (!await this.restoreVoiceForRestart(ticket, active)) return false;
                 return this.playNext({}, ticket);
             }).catch(() => false)) return false;
         } else {
             if (options[migrationRestart]) {
-                if (!await this.restoreVoiceForRestart(ticket)) return false;
+                if (!await this.restoreVoiceForRestart(ticket, active)) return false;
                 const payload: PlayerUpdatePayload = { filters: this.filters.toPayload({ compatibleOnly: true, suspended: options.suspendedFeatures }), volume: this.volume, paused: this.paused };
                 projectAdvancedAudio(payload, this.node, {
                     fading: this.fading, crossfade: this.crossfade, loudnessNormalizer: this.loudnessNormalizer
                 }, options.suspendedFeatures);
                 await this.sendPlayerUpdate(payload);
-                if (this.destroyed || !guard.isCurrent(ticket)) return false;
+                if (!active()) return false;
             }
             this.manager.emit("debug", `NyxLink > Player#restart >> No track to restore and queue is empty for guild ${this.guildId}`);
-            return true;
+            return active();
         }
 
+        if (!active()) return false;
         if (!options[migrationRestart]) this.manager.emit("playerResumed", this);
-        return true;
+        return active();
     }
 
-    private async restoreVoiceForRestart(ticket: number): Promise<boolean> {
-        if (this.destroyed || !playbackGuard(this).isCurrent(ticket)) return false;
+    private async restoreVoiceForRestart(ticket: number, active: () => boolean): Promise<boolean> {
+        if (!active() || !playbackGuard(this).isCurrent(ticket)) return false;
         const { sessionId, token, endpoint } = this.voice;
         if (!sessionId || !token || !endpoint) return false;
         await this.sendPlayerUpdate({ voice: { sessionId, token, endpoint, channelId: this.voiceChannelId } }, true);
-        return !this.destroyed && playbackGuard(this).isCurrent(ticket);
+        return active() && playbackGuard(this).isCurrent(ticket);
     }
 
     public async transferNode(node: Node | string): Promise<boolean> {

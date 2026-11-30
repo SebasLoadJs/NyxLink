@@ -677,6 +677,11 @@ export class Node {
     if (this.recoveryInProgress) return;
     this.recoveryInProgress = true;
     this.pendingRecovery = false;
+    const session = this.sessionId;
+    const socket = this.socket;
+    const generation = this.backendGeneration;
+    const current = () => !this.destroyed && !this.manager.destroyed &&
+        this.sessionId === session && this.socket === socket && this.backendGeneration === generation;
     // Observer failures must not abort other guild restores or turn an
     // acknowledged restart into a false playerRecoveryFailed event.
     const notify = (callback: () => void): void => {
@@ -693,7 +698,8 @@ export class Node {
       ));
       const playersOnNode = this.manager.players.filter(player => player.node === this);
       await Promise.all(playersOnNode.map(async player => {
-        const active = () => !this.destroyed && !player.destroyed && player.node === this;
+        const active = () => current() && !player.destroyed && player.node === this &&
+            this.manager.players.get(player.guildId) === player;
         if (!active()) return;
         notify(() => this.manager.emit('playerRecoveryStarted', player));
         if (!active()) return;
@@ -701,7 +707,7 @@ export class Node {
         try {
           success = await player.restart({ startQueued: false });
         } catch (error) {
-          notify(() => this.manager.emit('nodeError', this, error instanceof Error ? error : new Error(String(error))));
+          if (active()) notify(() => this.manager.emit('nodeError', this, error instanceof Error ? error : new Error(String(error))));
         }
         if (active()) notify(() => this.manager.emit(success ? 'playerRecoverySuccess' : 'playerRecoveryFailed', player));
       }));

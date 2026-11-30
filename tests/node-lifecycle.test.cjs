@@ -233,3 +233,17 @@ test('replacing a ready session cancels retry timers from the previous session',
   await node.message({data:JSON.stringify({op:'ready',sessionId:'new-session',resumed:true})});
   assert.equal(node.resumeUpdateTimeout,undefined);
 });
+
+test('disaster recovery does not report success from a replaced session',async t=>{
+  const {node,player,manager}=createPlayer(t);
+  node.sessionId='old-session';
+  const gate=deferred();
+  player.restart=()=>gate.promise;
+  const events=[];
+  manager.on('playerRecoverySuccess',()=>events.push('success'));
+  manager.on('playerRecoveryFailed',()=>events.push('failure'));
+  const pending=node.startDisasterRecovery('old');
+  node.sessionId='new-session';gate.resolve(true);
+  await pending;
+  assert.deepEqual(events,[]);
+});

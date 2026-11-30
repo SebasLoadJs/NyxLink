@@ -195,3 +195,43 @@ test('an older async volume acknowledgement does not overwrite a newer chainable
   await player.play({ track: createTrack('requested') });
   assert.equal(requests.at(-1).payload.volume, 40);
 });
+
+for (const outcome of ['connected','failed']) {
+  test(`restart cannot restore or destroy a player after session replacement: ${outcome}`,async t=>{
+    const {node,player,manager,requests}=createPlayer(t);
+    node.sessionId='old-session';
+    player.current=createTrack('current');
+    const gate=deferred(), entered=deferred();
+    player.voice.connect=()=>{entered.resolve();return gate.promise;};
+    let resumed=0;
+    manager.on('playerResumed',()=>resumed++);
+    const pending=player.restart();
+    await entered.promise;
+    node.sessionId='new-session';
+    if(outcome==='connected') gate.resolve();else gate.reject(new Error('old voice failure'));
+    assert.equal(await pending,false);
+    assert.equal(player.destroyed,false);
+    assert.equal(resumed,0);
+    assert.equal(requests.length,0);
+  });
+}
+
+test('restart cannot send an old track after its voice acknowledgement crosses sessions',async t=>{
+  const {node,player,manager}=createPlayer(t);
+  node.sessionId='old-session';
+  player.current=createTrack('current');
+  player.voice.connect=async()=>{};
+  const entered=deferred(),gate=deferred(),updates=[];
+  node.rest.updatePlayer=async(_guild,payload)=>{
+    updates.push(payload);
+    if(payload.voice){entered.resolve();await gate.promise;}
+    return payload;
+  };
+  let resumed=0;manager.on('playerResumed',()=>resumed++);
+  const pending=player.restart();
+  await entered.promise;
+  node.sessionId='new-session';gate.resolve();
+  assert.equal(await pending,false);
+  assert.equal(updates.length,1);
+  assert.equal(resumed,0);
+});
