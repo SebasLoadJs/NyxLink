@@ -50,6 +50,7 @@ type LavalinkEventBase = {
 type TrackStartEvent = LavalinkEventBase & {
   type: "TrackStartEvent";
   track: ITrack;
+  playingQuality?: number | null;
 };
 
 type TrackEndEvent = LavalinkEventBase & {
@@ -1337,7 +1338,13 @@ export class Node {
     }
 
     const trackForEvent = new (Structure.get("Track"))(trackData, player.current?.requester, undefined, this.manager.options.trackPartial ?? []);
-    this.manager.emit("trackStart", player, trackForEvent);
+    const quality = payload.playingQuality;
+    if (this.backend?.kind === 'nodelink' && (quality === null ||
+        typeof quality === 'number' && Number.isSafeInteger(quality) && quality > 0)) {
+      this.manager.emit("trackStart", player, trackForEvent, { playingQuality: quality });
+    } else {
+      this.manager.emit("trackStart", player, trackForEvent);
+    }
     player.requestQueuePreload?.();
   }
 
@@ -1641,7 +1648,7 @@ export class Node {
   }
 
   private handleSeek(player: any, payload: SeekEvent): void {
-    if (typeof payload.position !== "number") return;
+    if (typeof payload.position !== "number" || !Number.isFinite(payload.position) || payload.position < 0) return;
     if (player.current) {
       player.current.position = payload.position;
       player.updateData("current.position", payload.position);

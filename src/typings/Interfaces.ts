@@ -84,7 +84,7 @@ export interface IManagerEvents {
     playerTriggeredBack: (player: Player, track: Track) => void;
 
     // Track Events
-    trackStart: (player: Player, track: Track) => void;
+    trackStart: (player: Player, track: Track, metadata?: { playingQuality: number | null }) => void;
     trackEnd: (player: Player, track: Track, reason: TrackEndReason, payload?: any) => void;
     trackStuck: (player: Player, track: Track, threshold: number, payload?: any) => void;
     trackException: (player: Player, track: Track, exception: any, payload?: any) => void;

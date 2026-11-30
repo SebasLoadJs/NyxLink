@@ -716,3 +716,52 @@ test('queue looping creates a fresh playback entry without rewriting history', a
   assert.equal(first.userData.nested.label, 'original');
   assert.equal(player.previous.at(-1).position, 73000);
 });
+
+for (const [backend, quality, expected] of [
+  ['nodelink', 251, { playingQuality: 251 }],
+  ['nodelink', null, { playingQuality: null }],
+  ['nodelink', undefined, undefined],
+  ['nodelink', -1, undefined],
+  ['nodelink', '251', undefined],
+  ['lavalink', 251, undefined]
+]) {
+  test(`trackStart preserves validated NodeLink quality: ${backend} ${quality}`, async t => {
+    const context = createPlayer(t);
+    const {manager, node, player, requests} = context;
+    if (backend === 'nodelink') {
+      node.backend = new NodeLinkAdapter('3.10.0', new Set());
+      node.isNodeLink = true;
+    } else {
+      const {LavalinkAdapter} = require('../dist');
+      node.backend = new LavalinkAdapter('4.2.2', new Set());
+    }
+    const observed = [];
+    manager.on('trackStart', (...args) => observed.push(args));
+    const track = createTrack('quality');
+    assert.equal(await player.play({track}), true);
+    const wire = echoedTrack(track, playbackRequests(requests).at(-1));
+    await node.handleTrackStart(player, {track: wire, playingQuality: quality});
+    await node.handleTrackStart(player, {track: wire, playingQuality: 250});
+    assert.equal(observed.length, 1);
+    assert.equal(observed[0][1].encoded, track.encoded);
+    assert.deepEqual(observed[0][2], expected);
+    assert.equal(observed[0].length, expected === undefined ? 2 : 3);
+  });
+}
+
+test('invalid seek events cannot overwrite the current position', async t => {
+  const context = createPlayer(t);
+  const {manager,node,player} = context;
+  await playAndStart(context,createTrack('seek-event'));
+  player.current.position = 1500;
+  const positions = [];
+  manager.on('playerSeek', (_player,position) => positions.push(position));
+  for (const position of [-1, Infinity, NaN, '1500', undefined]) {
+    node.handleEvent(player,{op:'event',type:'SeekEvent',guildId:player.guildId,position});
+  }
+  assert.equal(player.current.position,1500);
+  assert.deepEqual(positions,[]);
+  node.handleEvent(player,{op:'event',type:'SeekEvent',guildId:player.guildId,position:0});
+  assert.equal(player.current.position,0);
+  assert.deepEqual(positions,[0]);
+});
