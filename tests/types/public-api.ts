@@ -411,3 +411,13 @@ void [connectionSnapshot,encodedNative];
 const javaLyricsSearch:Promise<import('../../dist').LyricsKtSearchTrack[]>=node.rest.searchJavaTimedLyrics('fixture');
 const geniusLyrics:Promise<Extract<import('../../dist').LyricsKtResult,{type:'text'}>|null>=node.rest.searchJavaTimedLyricsGenius('fixture');
 void [javaLyricsSearch,geniusLyrics];
+
+ // The legacy two-argument callback and the optional NodeLink metadata must both typecheck.
+manager.on('trackStart', (_player: Player, _track: Track) => {});
+manager.on('trackStart', (_player, _track, metadata) => {
+  const quality: number | null | undefined = metadata?.playingQuality;
+  void quality;
+  // @ts-expect-error NodeLink reports an optional numeric itag, not a string.
+  const invalid: string = metadata?.playingQuality;
+  void invalid;
+});

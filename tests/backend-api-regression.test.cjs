@@ -31,15 +31,23 @@ test('stable 5.3 declaration text remains an ordered subsequence of current publ
  assert.equal(stable.baseline,baseline.baseline);
  const current=Object.fromEntries([...docs.matchAll(/^## (.+)\n[\s\S]*?^```ts\n([\s\S]*?)^```/gm)].map(m=>[m[1],m[2]]));
  assert.deepEqual(Object.keys(stable.declarations).sort(),[...baseline.symbols].sort());
- const exceptions={Rest:{'    exchangeYoutubeOAuth(refreshToken: string): Promise<any | null>;':'    exchangeYoutubeOAuth(refreshToken: string, options?: BackendInfoOptions): Promise<any | null>;'}};
+ // Only exact, additive optional-parameter extensions are allowed.
+ const exceptions={
+  Rest:{'    exchangeYoutubeOAuth(refreshToken: string): Promise<any | null>;':'    exchangeYoutubeOAuth(refreshToken: string, options?: BackendInfoOptions): Promise<any | null>;'},
+  IManagerEvents:{'    trackStart: (player: Player, track: Track) => void;':[
+   '    trackStart: (player: Player, track: Track, metadata?: {',
+   '        playingQuality: number | null;',
+   '    }) => void;'
+  ]}
+ };
  for(const [name,old] of Object.entries(stable.declarations)){
   assert.ok(current[name],'Removed declaration: '+name);
   const lines=current[name].trimEnd().split('\n');let cursor=0;
   for(const line of old.trimEnd().split('\n')){
-   const expected=exceptions[name]?.[line]??line;
-   while(cursor<lines.length&&lines[cursor]!==expected)cursor++;
+   const expected=[exceptions[name]?.[line]??line].flat();
+   while(cursor<lines.length&&!expected.every((part,i)=>lines[cursor+i]===part))cursor++;
    assert.ok(cursor<lines.length,'Changed stable declaration '+name+': '+line);
-   cursor++;
+   cursor+=expected.length;
   }
  }
 });
